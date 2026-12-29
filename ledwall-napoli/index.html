@@ -1,0 +1,940 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#2b323b">
+<title>Ledwall Napoli &middot; Sopralluogo &middot; Diesse Media</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<style>
+:root {
+    --primary: #003366; --primary-light: #004a99; --accent: #e8a020;
+    --ok: #2d8a4e; --no: #c0392b; --b: #e8a020;
+    --bg: #f0f2f5; --surface: #fff; --text: #1a1a2e; --muted: #6b7280;
+    --border: #d9dee6; --radius: 10px;
+}
+* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+html, body { margin: 0; padding: 0; }
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Arial, sans-serif;
+    background: var(--bg); color: var(--text); font-size: 15px; line-height: 1.4;
+    padding-bottom: env(safe-area-inset-bottom);
+}
+
+/* ===== intestazione: acciaio spazzolato ===== */
+.hdr {
+    position: sticky; top: 0; z-index: 900; color: #fff; padding: 10px 14px;
+    padding-top: calc(10px + env(safe-area-inset-top));
+    display: flex; align-items: center; gap: 12px;
+    background:
+        repeating-linear-gradient(90deg, rgba(255,255,255,.045) 0 1px, rgba(0,0,0,.035) 1px 3px),
+        linear-gradient(180deg, #4a525d 0%, #39414b 18%, #2b323b 52%, #222830 78%, #2e353f 100%);
+    border-bottom: 1px solid #11151a;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.28), inset 0 -1px 0 rgba(0,0,0,.45), 0 3px 12px rgba(0,0,0,.35);
+    text-shadow: 0 1px 2px rgba(0,0,0,.45);
+}
+.hdr h1 { font-size: 15px; font-weight: 700; margin: 0; letter-spacing: .2px; white-space: nowrap; }
+.hdr .sub { font-size: 10.5px; opacity: .78; margin-top: 1px; }
+.hstats { margin-left: auto; display: flex; gap: 7px; }
+.hstat {
+    text-align: center; padding: 4px 10px; border-radius: 11px; min-width: 50px;
+    background: linear-gradient(180deg, rgba(255,255,255,.22), rgba(255,255,255,.07));
+    -webkit-backdrop-filter: blur(8px) saturate(160%); backdrop-filter: blur(8px) saturate(160%);
+    border: 1px solid rgba(255,255,255,.28);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,.45), 0 2px 6px rgba(0,0,0,.28);
+}
+.hstat b { display: block; font-size: 15px; line-height: 1.1; }
+.hstat span { font-size: 9px; opacity: .85; text-transform: uppercase; letter-spacing: .4px; }
+
+/* ===== barra strumenti ===== */
+.tools { background: var(--surface); border-bottom: 1px solid var(--border); padding: 8px 10px; position: sticky; z-index: 880; top: 0; }
+.tools-row { display: flex; gap: 6px; align-items: center; }
+#q {
+    flex: 1; min-width: 0; padding: 9px 11px; font-size: 14px; border: 1px solid var(--border);
+    border-radius: 8px; background: #fafbfc; font-family: inherit;
+}
+#q:focus { outline: none; border-color: var(--primary-light); background: #fff; }
+.btn {
+    padding: 9px 11px; font-size: 13px; font-weight: 600; border: 1px solid var(--border);
+    border-radius: 8px; background: #fff; color: var(--text); cursor: pointer; font-family: inherit;
+    white-space: nowrap;
+}
+.btn:active { transform: translateY(1px); }
+.btn.on { background: var(--primary); color: #fff; border-color: var(--primary); }
+.btn.gps { background: #eef5ff; border-color: #bcd4f5; color: var(--primary); }
+.btn.gps.on { background: var(--primary); color: #fff; }
+.chips { display: flex; gap: 5px; overflow-x: auto; margin-top: 7px; padding-bottom: 2px; scrollbar-width: none; }
+.chips::-webkit-scrollbar { display: none; }
+.chip {
+    flex: 0 0 auto; padding: 5px 10px; font-size: 12px; font-weight: 600; border-radius: 14px;
+    border: 1px solid var(--border); background: #fff; color: var(--muted); cursor: pointer;
+}
+.chip.on { background: var(--primary); border-color: var(--primary); color: #fff; }
+
+/* ===== schede ===== */
+.tabs { display: flex; background: var(--surface); border-bottom: 1px solid var(--border); }
+.tab {
+    flex: 1; padding: 11px 6px; text-align: center; font-size: 13.5px; font-weight: 700;
+    color: var(--muted); cursor: pointer; border-bottom: 3px solid transparent; background: none; border-top: none; border-left: none; border-right: none;
+    font-family: inherit;
+}
+.tab.on { color: var(--primary); border-bottom-color: var(--accent); }
+
+/* ===== elenco ===== */
+#elenco { padding: 10px; display: grid; gap: 10px; }
+@media (min-width: 760px) { #elenco { grid-template-columns: 1fr 1fr; } }
+@media (min-width: 1140px) { #elenco { grid-template-columns: 1fr 1fr 1fr; } }
+.card {
+    background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius);
+    overflow: hidden; box-shadow: 0 1px 3px rgba(0,0,0,.06); display: flex; flex-direction: column;
+}
+.card.sel { border-color: var(--primary); box-shadow: 0 0 0 2px rgba(0,51,102,.18); }
+.ph { position: relative; background: #e9edf2; aspect-ratio: 16/9; cursor: pointer; }
+.ph img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ph .noimg { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center; color: #9aa4b2; font-size: 12px; }
+.ph .lente {
+    position: absolute; right: 7px; bottom: 7px; background: rgba(0,0,0,.6); color: #fff;
+    font-size: 11px; font-weight: 600; padding: 3px 8px; border-radius: 12px;
+}
+.badge {
+    position: absolute; left: 7px; top: 7px; font-size: 10.5px; font-weight: 700; color: #fff;
+    padding: 3px 8px; border-radius: 10px; text-shadow: 0 1px 1px rgba(0,0,0,.3);
+}
+.badge.bif { left: auto; right: 7px; background: #5b21b6; }
+.cbody { padding: 9px 11px 11px; flex: 1; display: flex; flex-direction: column; }
+.ctitle { font-size: 15px; font-weight: 700; color: var(--primary); line-height: 1.25; }
+.cpos { font-size: 12.5px; color: var(--muted); margin-top: 2px; }
+.cmeta { font-size: 11px; color: var(--muted); margin-top: 5px; }
+.cmeta b { color: var(--text); }
+.cdist { font-size: 11.5px; font-weight: 700; color: var(--primary-light); margin-top: 4px; }
+.cnote {
+    margin-top: 7px; font-size: 12px; background: #fffbea; border: 1px solid #f3e3a8;
+    border-radius: 6px; padding: 6px 8px; color: #6b5300; white-space: pre-wrap; word-break: break-word;
+}
+.cact { display: flex; gap: 5px; margin-top: 9px; }
+.cact .btn { flex: 1; padding: 8px 4px; font-size: 12px; text-align: center; }
+.cact .btn.p { background: var(--primary); color: #fff; border-color: var(--primary); }
+.cact .btn.n { background: #fff7e0; border-color: #f0d890; color: #7a5c00; }
+.cact .btn.n.has { background: var(--accent); border-color: var(--accent); color: #fff; }
+.vuoto { padding: 40px 20px; text-align: center; color: var(--muted); font-size: 14px; }
+
+/* ===== mappa ===== */
+#mappa { height: calc(100vh - 190px); min-height: 380px; }
+.mk {
+    width: 26px; height: 26px; border-radius: 50%; border: 2.5px solid #fff; color: #fff;
+    font-size: 10px; font-weight: 700; display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 2px 5px rgba(0,0,0,.4);
+}
+.mk.sel { outline: 3px solid var(--accent); }
+.leaflet-popup-content { margin: 10px 12px; font-size: 13px; min-width: 210px; }
+.leaflet-popup-content img { width: 100%; border-radius: 6px; display: block; margin-bottom: 7px; cursor: pointer; }
+.pop-t { font-weight: 700; color: var(--primary); font-size: 14px; }
+.pop-p { color: var(--muted); font-size: 12px; margin: 2px 0 6px; }
+.pop-b { display: flex; gap: 5px; }
+.pop-b .btn { flex: 1; padding: 7px 4px; font-size: 11.5px; }
+.pop-b .btn.p { background: var(--primary); color: #fff; border-color: var(--primary); }
+#iomk { width: 16px; height: 16px; border-radius: 50%; background: #1a73e8; border: 3px solid #fff; box-shadow: 0 0 0 2px rgba(26,115,232,.4), 0 2px 6px rgba(0,0,0,.4); }
+
+/* ===== visore a schermo intero ===== */
+#lb { position: fixed; inset: 0; z-index: 3000; background: #000; display: none; flex-direction: column; }
+#lb.on { display: flex; }
+#lb-top {
+    position: absolute; top: 0; left: 0; right: 0; z-index: 10; color: #fff; padding: 10px 12px;
+    padding-top: calc(10px + env(safe-area-inset-top));
+    background: linear-gradient(180deg, rgba(0,0,0,.75), rgba(0,0,0,0));
+    display: flex; align-items: flex-start; gap: 10px; pointer-events: none;
+}
+#lb-top .t { font-size: 14px; font-weight: 700; line-height: 1.25; }
+#lb-top .p { font-size: 11.5px; opacity: .8; margin-top: 2px; }
+#lb-x {
+    pointer-events: auto; margin-left: auto; background: rgba(255,255,255,.18); border: 1px solid rgba(255,255,255,.3);
+    color: #fff; width: 36px; height: 36px; border-radius: 50%; font-size: 19px; cursor: pointer; flex: 0 0 auto;
+}
+#lb-img-wrap { flex: 1; overflow: hidden; display: flex; align-items: center; justify-content: center; touch-action: none; }
+#lb-img { max-width: 100%; max-height: 100%; display: block; transform-origin: 0 0; will-change: transform; user-select: none; -webkit-user-drag: none; }
+#lb-bot {
+    position: absolute; bottom: 0; left: 0; right: 0; z-index: 10; padding: 10px 12px;
+    padding-bottom: calc(10px + env(safe-area-inset-bottom));
+    background: linear-gradient(0deg, rgba(0,0,0,.75), rgba(0,0,0,0)); display: flex; gap: 6px; align-items: center;
+}
+#lb-bot .btn { background: rgba(255,255,255,.16); border: 1px solid rgba(255,255,255,.3); color: #fff; }
+#lb-bot .btn.p { background: var(--primary-light); border-color: var(--primary-light); }
+#lb-n { color: #fff; font-size: 12px; opacity: .85; margin: 0 auto; }
+
+/* ===== foglio note / esporta ===== */
+#sheet { position: fixed; inset: 0; z-index: 2500; display: none; }
+#sheet.on { display: block; }
+#sheet .velo { position: absolute; inset: 0; background: rgba(0,0,0,.5); }
+#sheet .box {
+    position: absolute; left: 0; right: 0; bottom: 0; background: var(--surface);
+    border-radius: 16px 16px 0 0; padding: 14px 14px calc(14px + env(safe-area-inset-bottom));
+    max-height: 88vh; overflow-y: auto; box-shadow: 0 -4px 24px rgba(0,0,0,.3);
+}
+@media (min-width: 700px) { #sheet .box { left: 50%; right: auto; bottom: auto; top: 50%; transform: translate(-50%,-50%); width: 560px; border-radius: 16px; } }
+#sheet h3 { margin: 0 0 3px; font-size: 16px; color: var(--primary); }
+#sheet .sub { font-size: 12px; color: var(--muted); margin-bottom: 11px; }
+#sheet textarea {
+    width: 100%; min-height: 130px; padding: 10px; font-size: 15px; font-family: inherit;
+    border: 1px solid var(--border); border-radius: 8px; resize: vertical; line-height: 1.45;
+}
+#sheet textarea:focus { outline: none; border-color: var(--primary-light); }
+.sheet-act { display: flex; gap: 7px; margin-top: 11px; }
+.sheet-act .btn { flex: 1; padding: 11px 8px; font-size: 14px; }
+.sheet-act .btn.p { background: var(--primary); color: #fff; border-color: var(--primary); }
+.sheet-act .btn.d { background: #fff; color: var(--no); border-color: #e8bcb6; }
+.exp-riga { display: flex; justify-content: space-between; padding: 7px 0; border-bottom: 1px solid var(--border); font-size: 13px; }
+.exp-riga b { color: var(--primary); }
+
+#toast {
+    position: fixed; left: 50%; bottom: 24px; transform: translateX(-50%) translateY(80px);
+    background: #1a1a2e; color: #fff; padding: 11px 18px; border-radius: 22px; font-size: 13.5px;
+    font-weight: 600; z-index: 4000; opacity: 0; transition: .25s; max-width: 88vw; text-align: center;
+    pointer-events: none; box-shadow: 0 4px 16px rgba(0,0,0,.35);
+}
+#toast.on { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+.fab {
+    position: fixed; right: 14px; bottom: calc(16px + env(safe-area-inset-bottom)); z-index: 1200;
+    background: var(--primary); color: #fff; border: none; border-radius: 26px; padding: 13px 18px;
+    font-size: 14px; font-weight: 700; box-shadow: 0 4px 14px rgba(0,0,0,.35); cursor: pointer; font-family: inherit;
+}
+.fab:active { transform: translateY(1px); }
+footer { padding: 16px 14px 24px; text-align: center; font-size: 11px; color: var(--muted); }
+
+/* schermi stretti: l'intestazione deve restare su una riga sola */
+@media (max-width: 430px) {
+    .hdr { padding-left: 11px; padding-right: 11px; gap: 7px; }
+    .hdr h1 { font-size: 14px; }
+    .hdr .sub { font-size: 9.5px; }
+    .hstat { padding: 4px 7px; min-width: 42px; }
+    .hstat b { font-size: 14px; }
+    .hstat span { font-size: 8px; letter-spacing: .2px; }
+}
+</style>
+</head>
+<body>
+
+<div class="hdr">
+    <div>
+        <h1>Ledwall Napoli</h1>
+        <div class="sub">Sopralluogo &middot; Diesse Media</div>
+    </div>
+    <div class="hstats">
+        <div class="hstat"><b id="s-tot">0</b><span>Ledwall</span></div>
+        <div class="hstat"><b id="s-sel">0</b><span>Scelti</span></div>
+        <div class="hstat"><b id="s-note">0</b><span>Note</span></div>
+    </div>
+</div>
+
+<div class="tools">
+    <div class="tools-row">
+        <input id="q" type="search" placeholder="Cerca via, posizione o codice..." autocomplete="off">
+        <button class="btn gps" id="b-gps" title="Mostra dove sono e ordina per vicinanza">📍</button>
+    </div>
+    <div class="chips" id="chips"></div>
+</div>
+
+<div class="tabs">
+    <button class="tab on" id="t-elenco">📋 Elenco</button>
+    <button class="tab" id="t-mappa">🗺️ Mappa</button>
+</div>
+
+<div id="v-elenco"><div id="elenco"></div><footer id="pie"></footer></div>
+<div id="v-mappa" style="display:none"><div id="mappa"></div></div>
+
+<button class="fab" id="fab">📤 Note</button>
+
+<div id="lb">
+    <div id="lb-top">
+        <div><div class="t" id="lb-t"></div><div class="p" id="lb-p"></div></div>
+        <button id="lb-x" aria-label="Chiudi">✕</button>
+    </div>
+    <div id="lb-img-wrap"><img id="lb-img" alt="Simulazione"></div>
+    <div id="lb-bot">
+        <button class="btn" id="lb-prev">‹</button>
+        <button class="btn p" id="lb-nav">🧭 Percorso</button>
+        <button class="btn" id="lb-nota">📝 Nota</button>
+        <span id="lb-n"></span>
+        <button class="btn" id="lb-next">›</button>
+    </div>
+</div>
+
+<div id="sheet"><div class="velo" id="sheet-velo"></div><div class="box" id="sheet-box"></div></div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+/* =========================================================================
+   Ledwall Napoli - pagina di sopralluogo
+   I dati degli impianti sono incorporati qui sotto dallo script di
+   costruzione (_sorgente/costruisci.py): non si modificano a mano.
+   ========================================================================= */
+var IMPIANTI = [{"id":"LW-NA-001","cod":"LW-NA-001","n":1,"via":"via Epomeo","pos":"tra civ.67 e civ.71","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Ergo","stato":"OK","lat":40.8446152,"lng":14.2051133,"foto":"foto/sim_1QQYW3JbrqCy.jpg"},{"id":"LW-NA-002","cod":"LW-NA-002","n":2,"via":"via Bernini Gianlorenzo","pos":"antistante galleria vanvitelli a sx pl 0751518","dim":"150x200","bif":0,"tipo":"VertiLed","mq":"3","prop":"Ergo","stato":"OK","lat":40.8434286,"lng":14.2318372,"foto":"foto/sim_1cediMVa_iT8.jpg"},{"id":"LW-NA-003","cod":"LW-NA-003","n":3,"via":"via Bernini Gianlorenzo","pos":"anbtistante civ.35 alt. piazza Vanvitelli","dim":"150x200","bif":0,"tipo":"VertiLed","mq":"3","prop":"Ergo","stato":"OK","lat":40.8442698,"lng":14.2316963,"foto":"foto/sim_1cediMVa_iT8.jpg"},{"id":"LW-NA-004","cod":"LW-NA-004","n":4,"via":"via Bernini Gianlorenzo","pos":"antistante civ.49 dopo pl 201093","dim":"150x200","bif":0,"tipo":"VertiLed","mq":"3","prop":"Ergo","stato":"OK","lat":40.8446356,"lng":14.2316437,"foto":"foto/sim_1IPZ2y0mE4lt.jpg"},{"id":"LW-NA-005","cod":"LW-NA-005","n":5,"via":"via Bernini Gianlorenzo","pos":"altezza civ.82 ang.via Torrione San Martino","dim":"150x200","bif":0,"tipo":"VertiLed","mq":"3","prop":"Ergo","stato":"OK","lat":40.8461539,"lng":14.2314379,"foto":"foto/sim_1HEj1Caz_zG2.jpg"},{"id":"LW-NA-006","cod":"LW-NA-006","n":6,"via":"via Bernini Gianlorenzo","pos":"antistante civ.92","dim":"150x200","bif":0,"tipo":"VertiLed","mq":"3","prop":"Ergo","stato":"OK","lat":40.8466674,"lng":14.2313699,"foto":"foto/sim_1cediMVa_iT8.jpg"},{"id":"LW-NA-007","cod":"LW-NA-007","n":7,"via":"via Bernini Gianlorenzo","pos":"antistante civ.101","dim":"150x200","bif":0,"tipo":"VertiLed","mq":"3","prop":"Ergo","stato":"OK","lat":40.8469761,"lng":14.2313242,"foto":"foto/sim_1bjBdnA8ujKY.jpg"},{"id":"LW-NA-008","cod":"LW-NA-008","n":8,"via":"via Cardarelli Antonio","pos":"via Cardarelli Antonio alt.pronto Soccorso","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Ergo","stato":"NO","lat":40.8638227,"lng":14.226211,"foto":""},{"id":"LW-NA-009","cod":"LW-NA-009","n":9,"via":"via D'Antona Antonino","pos":"fr.civ. 4","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Ergo","stato":"OK","lat":40.8611079,"lng":14.222421,"foto":"foto/sim_1ldfnR51PcCF.jpg"},{"id":"LW-NA-010","cod":"LW-NA-010","n":10,"via":"via Jannelli Gabriele","pos":"alt.via Fragnito","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Ergo","stato":"OK","lat":40.8590622,"lng":14.2177984,"foto":"foto/sim_1lqb7Zv4m56e.jpg"},{"id":"LW-NA-011","cod":"LW-NA-011","n":11,"via":"corso Vittorio Emanuele II","pos":"fr.civ.453 a mt.5 da viale del Pino dir Mazzini","dim":"150x200","bif":1,"tipo":"VertiLed","mq":"3","prop":"Ergo","stato":"B","lat":40.8498492,"lng":14.2415914,"foto":"foto/sim_1BCPS53I6mKi.jpg"},{"id":"LW-NA-012","cod":"LW-NA-012","n":12,"via":"corso Vittorio Emanuele II","pos":"fr.civ.453 a mt.5 da viale del Pino dir Mergellina","dim":"150x200","bif":1,"tipo":"VertiLed","mq":"3","prop":"Ergo","stato":"B","lat":40.8498492,"lng":14.2415914,"foto":"foto/sim_1BCPS53I6mKi.jpg"},{"id":"LW-NA-013","cod":"LW-NA-013","n":13,"via":"via Oreste Salomone","pos":"alt.19 a m. 20 segnale d'obbligo","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"OK","lat":40.8720833,"lng":14.2830284,"foto":"foto/sim_166hkjLh2J_8.jpg"},{"id":"LW-NA-014","cod":"LW-NA-014","n":14,"via":"via Oreste Salomone","pos":"a mt 30 civ. 52","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"OK","lat":40.8735665,"lng":14.286262,"foto":"foto/sim_1rb-SdhndHkv.jpg"},{"id":"LW-NA-015","cod":"LW-NA-015","n":15,"via":"via Oreste Salomone","pos":"su aiuola dir.aereoporto","dim":"200x300","bif":1,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"OK","lat":40.8738894,"lng":14.2866347,"foto":"foto/sim_1Ym0x1RruHUQ.jpg"},{"id":"LW-NA-016","cod":"LW-NA-016","n":16,"via":"via Oreste Salomone","pos":"su aiuola dir ingresso tangenziale","dim":"200x300","bif":1,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"OK","lat":40.8738894,"lng":14.2866347,"foto":"foto/sim_1Ym0x1RruHUQ.jpg"},{"id":"LW-NA-017","cod":"LW-NA-017","n":17,"via":"via Cintia","pos":"alt.inc.via M.Bakunin","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"OK","lat":40.8334786,"lng":14.1909874,"foto":"foto/sim_1QBTqehQSvGS.jpg"},{"id":"LW-NA-018","cod":"LW-NA-018","n":18,"via":"via Cintia","pos":"alt.inc.via Terracina","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"OK","lat":40.83201,"lng":14.191421,"foto":"foto/sim_1qjEOIByrv1w.jpg"},{"id":"LW-NA-019","cod":"LW-NA-019","n":19,"via":"via Giacinto Gigante","pos":"alt. Incr. Via Orsi","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"OK","lat":40.8536282,"lng":14.2332129,"foto":"foto/sim_1z8OG065OrK0.jpg"},{"id":"LW-NA-020","cod":"LW-NA-020","n":20,"via":"via Giacinto Gigante","pos":"fronte Bper alt.p.zzetta Arenella","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"OK","lat":40.8536862,"lng":14.2309927,"foto":"foto/sim_1DFmEEIlRRrt.jpg"},{"id":"LW-NA-021","cod":"LW-NA-021","n":21,"via":"via Galileo Ferraris","pos":"accosto civ.60","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"OK","lat":40.8504044,"lng":14.2768091,"foto":"foto/sim_1YJbFoszUQ81.jpg"},{"id":"LW-NA-022","cod":"LW-NA-022","n":22,"via":"via Galileo Ferraris","pos":"fronte civ.40 ingresso hotel Ramada dir ingresso A3","dim":"200x300","bif":1,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"OK","lat":40.8505173,"lng":14.2745313,"foto":"foto/sim_1-mfrVSlhqKD.jpg"},{"id":"LW-NA-023","cod":"LW-NA-023","n":23,"via":"via Galileo Ferraris","pos":"fronte civ.40 ingresso hotel Ramada dir Piazza Garibaldi","dim":"200x300","bif":1,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"OK","lat":40.8505173,"lng":14.2745313,"foto":"foto/sim_1-mfrVSlhqKD.jpg"},{"id":"LW-NA-024","cod":"LW-NA-024","n":24,"via":"via Nuova del Campo","pos":"fronte civ.48","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"OK","lat":40.8679814,"lng":14.2796568,"foto":"foto/sim_1yShFkeWxlf5.jpg"},{"id":"LW-NA-025","cod":"LW-NA-025","n":25,"via":"Viale Colli Aminei","pos":"fronte civ.2 a mt 8 palo luce 077002","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"OK","lat":40.8673496,"lng":14.2490012,"foto":"foto/sim_1wEOgIfZFuBK.jpg"},{"id":"LW-NA-026","cod":"LW-NA-026","n":26,"via":"via di Miano","pos":"civ.6 a mt.10 inc.viale colli Aminei","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"OK","lat":40.8674409,"lng":14.2492907,"foto":"foto/sim_1l24y7m36wqh.jpg"},{"id":"LW-NA-027","cod":"LW-NA-027","n":27,"via":"via di Miano","pos":"fr.civ.147","dim":"150x200","bif":0,"tipo":"VertiLed","mq":"3","prop":"Diesse Media","stato":"OK","lat":40.8883269,"lng":14.2506354,"foto":"foto/sim_1UJIaSAGI4Qf.jpg"},{"id":"LW-NA-028","cod":"LW-NA-028","n":28,"via":"via di Miano","pos":"fr.civ.196","dim":"150x200","bif":0,"tipo":"VertiLed","mq":"3","prop":"Diesse Media","stato":"OK","lat":40.8894933,"lng":14.2513575,"foto":"foto/sim_1NzJ81H78B9p.jpg"},{"id":"LW-NA-029","cod":"LW-NA-029","n":29,"via":"via Annella Di massimo","pos":"altezza incr.via Consalvo Carelli","dim":"150x200","bif":0,"tipo":"VertiLed","mq":"3","prop":"Diesse Media","stato":"OK","lat":40.8461389,"lng":14.2264058,"foto":"foto/sim_1GYaV2kWQW6Q.jpg"},{"id":"LW-NA-030","cod":"LW-NA-030","n":30,"via":"via Francesco De Mura","pos":"alt.incr.Luca Giordano","dim":"150x200","bif":0,"tipo":"VertiLed","mq":"3","prop":"Diesse Media","stato":"OK","lat":40.8462212,"lng":14.2279571,"foto":"foto/sim_1qaD4iET3xqf.jpg"},{"id":"LW-NA-031","cod":"LW-NA-031","n":31,"via":"via Col.Carlo Lahalle","pos":"fronte palo luce 2490612 dir Centro direzionale","dim":"150x200","bif":1,"tipo":"VertiLed","mq":"3","prop":"Diesse Media","stato":"OK","lat":40.863107,"lng":14.27021,"foto":"foto/sim_1ruratUIbuW_.jpg"},{"id":"LW-NA-032","cod":"LW-NA-032","n":32,"via":"via Col.Carlo Lahalle","pos":"fronte palo luce 2490612 dir Corso Novara","dim":"150x200","bif":1,"tipo":"VertiLed","mq":"3","prop":"Diesse Media","stato":"OK","lat":40.863107,"lng":14.27021,"foto":"foto/sim_1ruratUIbuW_.jpg"},{"id":"LW-NA-033","cod":"LW-NA-033","n":33,"via":"via Eduardo Nicolardi","pos":"alt. Civ 2 palo luce 291017 inc.colli Aminei","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"OK","lat":40.8684331,"lng":14.2342312,"foto":"foto/sim_1C3rsdggSkBh.jpg"},{"id":"LW-NA-034","cod":"LW-NA-034","n":34,"via":"Via Tasso","pos":"a sx ingresso Villa Elvira (civ.5)","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"OK","lat":40.836881,"lng":14.229058,"foto":"foto/sim_17Myt_wSdPs3.jpg"},{"id":"LW-NA-035","cod":"LW-NA-035","n":35,"via":"via Tasso","pos":"a mt 5 dal palo luce 301075 mt.25 gradini Tasso","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Diesse Media","stato":"B","lat":40.836506,"lng":14.2148055,"foto":"foto/sim_1puQcMGud3Ua.jpg"},{"id":"LW-NA-036","cod":"LW-NA-036","n":36,"via":"via Claudio","pos":"tra civ.10 e civ.39","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Cofim","stato":"OK","lat":40.829854,"lng":14.1910362,"foto":"foto/sim_1mRvU0lRNGj-.jpg"},{"id":"LW-NA-037","cod":"LW-NA-037","n":37,"via":"via Claudio","pos":"a mt 30 da semaforo confluenza su piazzale Tecchio","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Cofim","stato":"OK","lat":40.8241155,"lng":14.1927926,"foto":"foto/sim_1e3jxPqGKrhw.jpg"},{"id":"LW-NA-038","cod":"LW-NA-038","n":38,"via":"via Alvino Enrico","pos":"fronte civ.101 amt 4 dopo PL 075008P","dim":"100x150","bif":0,"tipo":"Totemled","mq":"1.5","prop":"Cofim","stato":"OK","lat":40.8453617,"lng":14.2303489,"foto":"foto/sim_1XdpCwLeiXan.jpg"},{"id":"LW-NA-039","cod":"LW-NA-039","n":39,"via":"via Alvino Enrico","pos":"fronte civ. 85 a mt. 6 PL 075009P","dim":"100x150","bif":0,"tipo":"Totemled","mq":"1.5","prop":"Cofim","stato":"OK","lat":40.8451839,"lng":14.2303754,"foto":"foto/sim_108js18FeHwR.jpg"},{"id":"LW-NA-040","cod":"LW-NA-040","n":40,"via":"via Alvino Enrico","pos":"fr.civ.79 tra palo luce 075010P e 070111P","dim":"100x150","bif":0,"tipo":"Totemled","mq":"1.5","prop":"Cofim","stato":"OK","lat":40.844808,"lng":14.2304288,"foto":"foto/sim_1lVjkYO--c1H.jpg"},{"id":"LW-NA-041","cod":"LW-NA-041","n":41,"via":"via Alvino Enrico","pos":"a sx civ.60 c","dim":"100x150","bif":0,"tipo":"Totemled","mq":"1.5","prop":"Cofim","stato":"OK","lat":40.8445869,"lng":14.2304458,"foto":"foto/sim_1t07uiHwpPDV.jpg"},{"id":"LW-NA-042","cod":"LW-NA-042","n":42,"via":"via Alvino Enrico","pos":"a mt 6 da via Scarlatti e a mt 8 PL075061","dim":"100x150","bif":0,"tipo":"Totemled","mq":"1.5","prop":"Cofim","stato":"OK","lat":40.8439565,"lng":14.2304918,"foto":"foto/sim_1kiWnyYsU8rX.jpg"},{"id":"LW-NA-043","cod":"LW-NA-043","n":43,"via":"via Alvino Enrico","pos":"dx civ.41","dim":"100x150","bif":0,"tipo":"Totemled","mq":"1.5","prop":"Cofim","stato":"OK","lat":40.8436885,"lng":14.2305971,"foto":"foto/sim_1TKzjsb6DAVs.jpg"},{"id":"LW-NA-044","cod":"LW-NA-044","n":44,"via":"via Alvino Enrico","pos":"tra civ.25 e civ.27","dim":"100x150","bif":0,"tipo":"Totemled","mq":"1.5","prop":"Cofim","stato":"OK","lat":40.8433276,"lng":14.2306682,"foto":"foto/sim_1_0sQKZREuxj.jpg"},{"id":"LW-NA-045","cod":"LW-NA-045","n":45,"via":"via Alvino Enrico","pos":"a mt 6 dal civ.9 alt PL 201180","dim":"100x150","bif":0,"tipo":"Totemled","mq":"1.5","prop":"Cofim","stato":"OK","lat":40.8428778,"lng":14.2307451,"foto":"foto/sim_17NXzYk34RL1.jpg"},{"id":"LW-NA-046","cod":"LW-NA-046","n":46,"via":"via Di Camaino Tino","pos":"a mt 10 da inc.via R.Tarantino alt edicola","dim":"100x150","bif":1,"tipo":"Totemled","mq":"1.5","prop":"Cofim","stato":"OK","lat":40.8495574,"lng":14.2298965,"foto":"foto/sim_1xFd-HU0y950.jpg"},{"id":"LW-NA-047","cod":"LW-NA-047","n":47,"via":"via Di Camaino Tino","pos":"a mt 10 da inc.via R.Tarantino alt edicola","dim":"100x150","bif":1,"tipo":"Totemled","mq":"1.5","prop":"Cofim","stato":"OK","lat":40.8495574,"lng":14.2298965,"foto":"foto/sim_1xFd-HU0y950.jpg"},{"id":"LW-NA-048","cod":"LW-NA-048","n":48,"via":"piazza Quattro giornate","pos":"confluenza via Gemito","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Cofim","stato":"OK","lat":40.8458979,"lng":14.2251228,"foto":"foto/sim_1w65eoJSVsr8.jpg"},{"id":"LW-NA-049","cod":"LW-NA-049","n":49,"via":"via Firenze","pos":"civ.1 ang.piazza Principe Umberto","dim":"100x150","bif":0,"tipo":"Totemled","mq":"1.5","prop":"Cofim","stato":"OK","lat":40.8539609,"lng":14.2685383,"foto":"foto/sim_1OxGX1ea3MaB.jpg"},{"id":"LW-NA-050","cod":"LW-NA-050","n":50,"via":"via Firenze","pos":"antistante civ.46 angolo corso Novara","dim":"100x150","bif":0,"tipo":"Totemled","mq":"1.5","prop":"Cofim","stato":"OK","lat":40.8542422,"lng":14.2712204,"foto":"foto/sim_1Xz7W11ditwb.jpg"},{"id":"LW-NA-051","cod":"LW-NA-051","n":51,"via":"Capodichino Calata","pos":"fronte civ 282 tra pl 130055 e 130056","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Cofim","stato":"OK","lat":40.8812349,"lng":14.2710878,"foto":"foto/sim_12I1seGB6qx1.jpg"},{"id":"LW-NA-052","cod":"LW-NA-052","n":52,"via":"Capodichino Calata","pos":"alt.civ.288 confluenza su Piazza Di Vittorio","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Cofim","stato":"OK","lat":40.8815208,"lng":14.2713655,"foto":"foto/sim_1mDZeo7qTNHJ.jpg"},{"id":"LW-NA-053","cod":"LW-NA-053","n":53,"via":"viale Colli Aminei","pos":"alt.civ.36 lato ingresso parco Saia","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Cofim","stato":"OK","lat":40.8711693,"lng":14.2396076,"foto":"foto/sim_1Vj3grESRkZE.jpg"},{"id":"LW-NA-054","cod":"LW-NA-054","n":54,"via":"viale Colli Aminei","pos":"fr.civ.365","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Cofim","stato":"OK","lat":40.8683264,"lng":14.2343409,"foto":"foto/sim_1SVBMGanNpOg.jpg"},{"id":"LW-NA-055","cod":"LW-NA-055","n":55,"via":"piazza Ottocalli","pos":"spartitraffico piazza ottocalli dir.Carlo III","dim":"200x300","bif":1,"tipo":"MaxiVertiLed","mq":"6","prop":"Cofim","stato":"OK","lat":40.868626,"lng":14.268107,"foto":"foto/sim_1Jr4JBxCNP4E.jpg"},{"id":"LW-NA-056","cod":"LW-NA-056","n":56,"via":"piazza Ottocalli","pos":"spartitraffico piazza ottocalli dir.Di Vittorio","dim":"200x300","bif":1,"tipo":"MaxiVertiLed","mq":"6","prop":"Cofim","stato":"OK","lat":40.868595,"lng":14.2681493,"foto":"foto/sim_1Jr4JBxCNP4E.jpg"},{"id":"LW-NA-057","cod":"LW-NA-057","n":57,"via":"via Pietravalle","pos":"a mt.40 inc.via Cardarelli","dim":"200x300","bif":0,"tipo":"MaxiVertiLed","mq":"6","prop":"Cofim","stato":"OK","lat":40.8685994,"lng":14.2269696,"foto":"foto/sim_1SW9eDHSAN33.jpg"}];
+var VERSIONE = '29/12/2026';
+
+var CHIAVE = 'dsmled_v1';
+var STATI = {
+    OK: { et: 'OK', col: '#2d8a4e' },
+    NO: { et: 'NO', col: '#c0392b' },
+    B:  { et: 'B',  col: '#e8a020' }
+};
+
+/* ---------- memoria locale: note e selezione ---------- */
+var S = { note: {}, sel: {} };
+try {
+    var grezzo = localStorage.getItem(CHIAVE);
+    if (grezzo) {
+        var letto = JSON.parse(grezzo);
+        if (letto && typeof letto === 'object') {
+            S.note = letto.note || {};
+            S.sel = letto.sel || {};
+        }
+    }
+} catch (e) { /* spazio pieno o navigazione privata: si lavora comunque */ }
+
+function salva() {
+    try {
+        localStorage.setItem(CHIAVE, JSON.stringify(S));
+        return true;
+    } catch (e) {
+        toast('⚠️ Il telefono non salva le note: esportale subito');
+        return false;
+    }
+}
+
+function toast(t, ms) {
+    var el = document.getElementById('toast');
+    el.textContent = t;
+    el.classList.add('on');
+    clearTimeout(toast._t);
+    toast._t = setTimeout(function () { el.classList.remove('on'); }, ms || 2600);
+}
+
+function esc(s) {
+    return String(s == null ? '' : s)
+        .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+}
+
+/* ---------- ricerca: confronto senza accenti ne' punteggiatura ---------- */
+function norm(s) {
+    return String(s == null ? '' : s).toLowerCase()
+        .normalize('NFD').replace(/[\u0300-\u036f]/g, '')
+        .replace(/[^a-z0-9]+/g, ' ').trim();
+}
+IMPIANTI.forEach(function (i) {
+    i._cerca = norm([i.cod, i.via, i.pos, i.tipo, i.dim, i.prop].join(' '));
+});
+
+/* ---------- posizione dell'utente ---------- */
+var mia = null;          // {lat, lng}
+var seguiGps = false;
+var idWatch = null;
+
+function distanza(a, b, c, d) {   // in metri, in linea d'aria
+    var R = 6371000, r = Math.PI / 180;
+    var dφ = (c - a) * r, dλ = (d - b) * r;
+    var x = Math.sin(dφ / 2) * Math.sin(dφ / 2) +
+            Math.cos(a * r) * Math.cos(c * r) * Math.sin(dλ / 2) * Math.sin(dλ / 2);
+    return Math.round(2 * R * Math.atan2(Math.sqrt(x), Math.sqrt(1 - x)));
+}
+
+function distanzaTesto(m) {
+    if (m == null) return '';
+    return m < 1000 ? m + ' m da te' : (m / 1000).toFixed(1).replace('.', ',') + ' km da te';
+}
+
+function avviaGps() {
+    if (!navigator.geolocation) { toast('Questo telefono non dà la posizione'); return; }
+    if (seguiGps) {                       // secondo tocco: si spegne
+        if (idWatch != null) navigator.geolocation.clearWatch(idWatch);
+        idWatch = null; seguiGps = false; mia = null;
+        document.getElementById('b-gps').classList.remove('on');
+        if (mkIo) { mappa.removeLayer(mkIo); mkIo = null; }
+        disegna();
+        return;
+    }
+    toast('📍 Cerco la posizione...');
+    idWatch = navigator.geolocation.watchPosition(function (p) {
+        var primo = !mia;
+        mia = { lat: p.coords.latitude, lng: p.coords.longitude };
+        seguiGps = true;
+        document.getElementById('b-gps').classList.add('on');
+        aggiornaIo();
+        disegna();
+        if (primo) toast('📍 Posizione trovata: ordino per vicinanza');
+    }, function (err) {
+        seguiGps = false;
+        document.getElementById('b-gps').classList.remove('on');
+        toast(err.code === 1 ? '📍 Permesso negato: attiva la posizione' : '📍 Posizione non disponibile');
+    }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 10000 });
+}
+
+/* ---------- percorso: lo fa l'app di mappe del telefono ---------- */
+function percorso(id) {
+    var i = trova(id);
+    if (!i) return;
+    var d = i.lat + ',' + i.lng;
+    var url = 'https://www.google.com/maps/dir/?api=1&destination=' + d + '&travelmode=driving';
+    window.open(url, '_blank', 'noopener');
+}
+
+function trova(id) {
+    for (var k = 0; k < IMPIANTI.length; k++) if (IMPIANTI[k].id === id) return IMPIANTI[k];
+    return null;
+}
+
+/* ---------- filtri ---------- */
+var filtro = { testo: '', tipo: '', stato: '', solo: '' };
+
+function costruisciChips() {
+    var tipi = [];
+    IMPIANTI.forEach(function (i) { if (tipi.indexOf(i.tipo) < 0) tipi.push(i.tipo); });
+    tipi.sort();
+    var h = '';
+    h += '<button class="chip" data-k="solo" data-v="sel">★ Scelti</button>';
+    h += '<button class="chip" data-k="solo" data-v="note">📝 Con nota</button>';
+    tipi.forEach(function (t) { h += '<button class="chip" data-k="tipo" data-v="' + esc(t) + '">' + esc(t) + '</button>'; });
+    ['OK', 'B', 'NO'].forEach(function (s) {
+        if (IMPIANTI.some(function (i) { return i.stato === s; }))
+            h += '<button class="chip" data-k="stato" data-v="' + s + '">Stato ' + s + '</button>';
+    });
+    var c = document.getElementById('chips');
+    c.innerHTML = h;
+    c.querySelectorAll('.chip').forEach(function (b) {
+        b.onclick = function () {
+            var k = b.dataset.k, v = b.dataset.v;
+            filtro[k] = (filtro[k] === v) ? '' : v;
+            c.querySelectorAll('.chip').forEach(function (x) {
+                x.classList.toggle('on', filtro[x.dataset.k] === x.dataset.v);
+            });
+            disegna();
+        };
+    });
+}
+
+function elenco() {
+    var ls = IMPIANTI.filter(function (i) {
+        if (filtro.tipo && i.tipo !== filtro.tipo) return false;
+        if (filtro.stato && i.stato !== filtro.stato) return false;
+        if (filtro.solo === 'sel' && !S.sel[i.id]) return false;
+        if (filtro.solo === 'note' && !(S.note[i.id] || '').trim()) return false;
+        if (filtro.testo) {
+            var parole = filtro.testo.split(' ');
+            for (var w = 0; w < parole.length; w++)
+                if (parole[w] && i._cerca.indexOf(parole[w]) < 0) return false;
+        }
+        return true;
+    });
+    if (mia) {
+        ls.forEach(function (i) { i._d = distanza(mia.lat, mia.lng, i.lat, i.lng); });
+        ls.sort(function (a, b) { return a._d - b._d; });
+    } else {
+        ls.forEach(function (i) { i._d = null; });
+        ls.sort(function (a, b) { return a.via.localeCompare(b.via, 'it') || a.cod.localeCompare(b.cod); });
+    }
+    return ls;
+}
+
+/* ---------- elenco a schede ---------- */
+function disegna() {
+    var ls = elenco();
+    var el = document.getElementById('elenco');
+    if (!ls.length) {
+        el.innerHTML = '<div class="vuoto">Nessun ledwall con questi filtri.<br>Tocca di nuovo il filtro per toglierlo.</div>';
+    } else {
+        el.innerHTML = ls.map(scheda).join('');
+    }
+    document.getElementById('pie').innerHTML =
+        ls.length + ' di ' + IMPIANTI.length + ' ledwall &middot; elenco del ' + VERSIONE
+        + '<br>Le note restano su questo telefono finché non le esporti.'
+        + '<br>Diesse Media &middot; powered by HTC Srl';
+    contatori();
+    if (mappa) updMarkers();
+}
+
+function scheda(i) {
+    var st = STATI[i.stato] || { et: i.stato, col: '#6b7280' };
+    var nota = (S.note[i.id] || '').trim();
+    var sel = !!S.sel[i.id];
+    var h = '<div class="card' + (sel ? ' sel' : '') + '" id="c-' + esc(i.id) + '">';
+    h += '<div class="ph" onclick="apriFoto(\'' + esc(i.id) + '\')">';
+    if (i.foto) {
+        h += '<img src="' + esc(i.foto) + '" loading="lazy" alt="Simulazione ' + esc(i.via) + '">';
+        h += '<div class="lente">🔍 Ingrandisci</div>';
+    } else {
+        h += '<div class="noimg">Simulazione non disponibile</div>';
+    }
+    h += '<div class="badge" style="background:' + st.col + '">' + esc(st.et) + '</div>';
+    if (i.bif) h += '<div class="badge bif">bifacciale</div>';
+    h += '</div>';
+    h += '<div class="cbody">';
+    h += '<div class="ctitle">' + esc(i.via) + '</div>';
+    h += '<div class="cpos">' + esc(i.pos || '—') + '</div>';
+    h += '<div class="cmeta"><b>' + esc(i.dim) + '</b> · ' + esc(i.tipo) + ' · ' + esc(i.mq) + ' mq'
+       + ' · ' + esc(i.prop) + ' · <span style="font-variant-numeric:tabular-nums">' + esc(i.cod) + '</span></div>';
+    if (i._d != null) h += '<div class="cdist">📍 ' + distanzaTesto(i._d) + '</div>';
+    if (nota) h += '<div class="cnote">📝 ' + esc(nota) + '</div>';
+    h += '<div class="cact">';
+    h += '<button class="btn' + (sel ? ' p' : '') + '" onclick="scegli(\'' + esc(i.id) + '\')">' + (sel ? '★ Scelto' : '☆ Scegli') + '</button>';
+    h += '<button class="btn" onclick="percorso(\'' + esc(i.id) + '\')">🧭 Percorso</button>';
+    h += '<button class="btn n' + (nota ? ' has' : '') + '" onclick="apriNota(\'' + esc(i.id) + '\')">📝 Nota</button>';
+    h += '</div></div></div>';
+    return h;
+}
+
+function contatori() {
+    var n = 0, s = 0;
+    IMPIANTI.forEach(function (i) {
+        if ((S.note[i.id] || '').trim()) n++;
+        if (S.sel[i.id]) s++;
+    });
+    document.getElementById('s-tot').textContent = IMPIANTI.length;
+    document.getElementById('s-sel').textContent = s;
+    document.getElementById('s-note').textContent = n;
+}
+
+function scegli(id) {
+    if (S.sel[id]) delete S.sel[id]; else S.sel[id] = 1;
+    salva();
+    disegna();
+}
+
+/* ---------- mappa ---------- */
+var mappa = null, markers = [], mkIo = null;
+
+function avviaMappa() {
+    if (mappa) { setTimeout(function () { mappa.invalidateSize(); }, 50); return; }
+    mappa = L.map('mappa', { zoomControl: true }).setView([40.855, 14.25], 12);
+    L.tileLayer('https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}', {
+        attribution: 'Esri', maxZoom: 19
+    }).addTo(mappa);
+    updMarkers();
+    inquadra();
+    aggiornaIo();
+}
+
+function updMarkers() {
+    if (!mappa) return;
+    markers.forEach(function (m) { mappa.removeLayer(m); });
+    markers = [];
+    var ls = elenco();
+    var usate = {};
+    ls.forEach(function (i) {
+        var st = STATI[i.stato] || { col: '#6b7280' };
+        // due facce dello stesso impianto hanno le stesse coordinate: le separo
+        // di pochi metri, altrimenti il secondo marker resta sotto al primo
+        var k = i.lat.toFixed(5) + ',' + i.lng.toFixed(5);
+        var n = usate[k] = (usate[k] || 0) + 1;
+        var off = (n - 1) * 0.00004;
+        var sel = !!S.sel[i.id];
+        var m = L.marker([i.lat + off, i.lng + off], {
+            icon: L.divIcon({
+                className: '', iconSize: [26, 26], iconAnchor: [13, 13],
+                html: '<div class="mk' + (sel ? ' sel' : '') + '" style="background:' + st.col + '">' + esc(i.n) + '</div>'
+            })
+        }).addTo(mappa);
+        m.impiantoId = i.id;
+        m.bindPopup(popup(i), { maxWidth: 260 });
+        markers.push(m);
+    });
+}
+
+function popup(i) {
+    var nota = (S.note[i.id] || '').trim();
+    var h = '';
+    if (i.foto) h += '<img src="' + esc(i.foto) + '" loading="lazy" onclick="apriFoto(\'' + esc(i.id) + '\')" alt="Simulazione">';
+    h += '<div class="pop-t">' + esc(i.via) + '</div>';
+    h += '<div class="pop-p">' + esc(i.pos || '') + '<br>' + esc(i.dim) + ' · ' + esc(i.tipo)
+       + ' · stato ' + esc(i.stato) + (i._d != null ? ' · ' + distanzaTesto(i._d) : '') + '</div>';
+    if (nota) h += '<div class="cnote" style="margin:0 0 7px">📝 ' + esc(nota) + '</div>';
+    h += '<div class="pop-b">';
+    h += '<button class="btn' + (S.sel[i.id] ? ' p' : '') + '" onclick="scegli(\'' + esc(i.id) + '\')">' + (S.sel[i.id] ? '★' : '☆') + '</button>';
+    h += '<button class="btn" onclick="percorso(\'' + esc(i.id) + '\')">🧭</button>';
+    h += '<button class="btn" onclick="apriNota(\'' + esc(i.id) + '\')">📝</button>';
+    h += '</div>';
+    return h;
+}
+
+function inquadra() {
+    var ls = elenco();
+    if (!ls.length || !mappa) return;
+    mappa.fitBounds(L.latLngBounds(ls.map(function (i) { return [i.lat, i.lng]; })).pad(0.12));
+}
+
+function aggiornaIo() {
+    if (!mappa || !mia) return;
+    if (mkIo) mappa.removeLayer(mkIo);
+    mkIo = L.marker([mia.lat, mia.lng], {
+        icon: L.divIcon({ className: '', iconSize: [16, 16], iconAnchor: [8, 8], html: '<div id="iomk"></div>' }),
+        zIndexOffset: 1000
+    }).addTo(mappa).bindPopup('Sei qui');
+}
+
+function vaiSullaMappa(id) {
+    var i = trova(id);
+    if (!i) return;
+    mostraScheda('mappa');
+    setTimeout(function () {
+        mappa.setView([i.lat, i.lng], 18);
+        var m = markers.filter(function (x) { return x.impiantoId === id; })[0];
+        if (m) m.openPopup();
+    }, 120);
+}
+
+/* ---------- visore a schermo intero, con zoom a due dita ---------- */
+var lbLista = [], lbIdx = 0;
+var zoom = 1, tx = 0, ty = 0;
+
+function applicaZoom() {
+    document.getElementById('lb-img').style.transform =
+        'translate(' + tx + 'px,' + ty + 'px) scale(' + zoom + ')';
+}
+
+function azzeraZoom() { zoom = 1; tx = 0; ty = 0; applicaZoom(); }
+
+function apriFoto(id) {
+    lbLista = elenco().filter(function (i) { return i.foto; });
+    var k = -1;
+    for (var x = 0; x < lbLista.length; x++) if (lbLista[x].id === id) k = x;
+    if (k < 0) {
+        var i = trova(id);
+        toast(i && !i.foto ? 'Per questo ledwall non c\'è la simulazione' : 'Immagine non trovata');
+        return;
+    }
+    lbIdx = k;
+    mostraFoto();
+    document.getElementById('lb').classList.add('on');
+    document.body.style.overflow = 'hidden';
+}
+
+function mostraFoto() {
+    var i = lbLista[lbIdx];
+    if (!i) return;
+    azzeraZoom();
+    document.getElementById('lb-img').src = i.foto;
+    // telefono in verticale: la simulazione panoramica resta una striscia
+    if (!mostraFoto._detto && window.innerHeight > window.innerWidth * 1.3) {
+        mostraFoto._detto = 1;
+        setTimeout(function () {
+            toast('↻ Gira il telefono per vederla grande · due tocchi per ingrandire', 4200);
+        }, 700);
+    }
+    document.getElementById('lb-t').textContent = i.via;
+    document.getElementById('lb-p').textContent =
+        (i.pos || '') + ' · ' + i.dim + ' · ' + i.tipo + (i._d != null ? ' · ' + distanzaTesto(i._d) : '');
+    document.getElementById('lb-n').textContent = (lbIdx + 1) + ' / ' + lbLista.length;
+}
+
+function chiudiFoto() {
+    document.getElementById('lb').classList.remove('on');
+    document.body.style.overflow = '';
+}
+
+function scorriFoto(d) {
+    if (!lbLista.length) return;
+    lbIdx = (lbIdx + d + lbLista.length) % lbLista.length;
+    mostraFoto();
+}
+
+(function visore() {
+    var wrap = document.getElementById('lb-img-wrap');
+    var dita = {};       // pointerId -> {x, y}
+    var base = null;     // stato all'inizio del pizzico
+
+    function elenca() { return Object.keys(dita).map(function (k) { return dita[k]; }); }
+
+    wrap.addEventListener('pointerdown', function (e) {
+        wrap.setPointerCapture(e.pointerId);
+        dita[e.pointerId] = { x: e.clientX, y: e.clientY, x0: e.clientX, y0: e.clientY, t: Date.now() };
+        var p = elenca();
+        if (p.length === 2) {
+            base = {
+                dist: Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y),
+                zoom: zoom, tx: tx, ty: ty,
+                cx: (p[0].x + p[1].x) / 2, cy: (p[0].y + p[1].y) / 2
+            };
+        }
+    });
+
+    wrap.addEventListener('pointermove', function (e) {
+        if (!dita[e.pointerId]) return;
+        var prima = { x: dita[e.pointerId].x, y: dita[e.pointerId].y };
+        dita[e.pointerId].x = e.clientX;
+        dita[e.pointerId].y = e.clientY;
+        var p = elenca();
+        if (p.length === 2 && base) {
+            var d = Math.hypot(p[0].x - p[1].x, p[0].y - p[1].y);
+            var f = d / (base.dist || 1);
+            var nuovo = Math.min(6, Math.max(1, base.zoom * f));
+            // il punto tra le due dita resta fermo sotto le dita
+            tx = base.cx - (base.cx - base.tx) * (nuovo / base.zoom);
+            ty = base.cy - (base.cy - base.ty) * (nuovo / base.zoom);
+            zoom = nuovo;
+            applicaZoom();
+        } else if (p.length === 1 && zoom > 1.02) {
+            tx += e.clientX - prima.x;
+            ty += e.clientY - prima.y;
+            applicaZoom();
+        }
+    });
+
+    function sufine(e) {
+        var d = dita[e.pointerId];
+        delete dita[e.pointerId];
+        if (!elenca().length) base = null;
+        if (!d) return;
+        var dx = e.clientX - d.x0, dy = e.clientY - d.y0, dt = Date.now() - d.t;
+        if (zoom <= 1.02 && Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.6) {
+            scorriFoto(dx < 0 ? 1 : -1);          // scorrimento tra le simulazioni
+        } else if (Math.abs(dx) < 10 && Math.abs(dy) < 10 && dt < 300) {
+            if (sufine._t && Date.now() - sufine._t < 320) {   // doppio tocco: zoom
+                if (zoom > 1.02) azzeraZoom();
+                else {
+                    zoom = 2.5;
+                    tx = -(e.clientX) * 1.5;
+                    ty = -(e.clientY) * 1.5;
+                    applicaZoom();
+                }
+                sufine._t = 0;
+            } else {
+                sufine._t = Date.now();
+            }
+        }
+    }
+    wrap.addEventListener('pointerup', sufine);
+    wrap.addEventListener('pointercancel', function (e) {   // telefonata, notifica, gesto di sistema
+        delete dita[e.pointerId];
+        if (!elenca().length) base = null;
+    });
+})();
+
+/* ---------- note ---------- */
+function apriNota(id) {
+    var i = trova(id);
+    if (!i) return;
+    var box = document.getElementById('sheet-box');
+    box.innerHTML =
+        '<h3>' + esc(i.via) + '</h3>'
+        + '<div class="sub">' + esc(i.pos || '') + ' · ' + esc(i.dim) + ' · ' + esc(i.cod) + '</div>'
+        + '<textarea id="nt" placeholder="Com\'è il posto? Problemi, misure, allacci, foto da rifare...">'
+        + esc(S.note[i.id] || '') + '</textarea>'
+        + '<div class="sheet-act">'
+        + '<button class="btn p" id="nt-ok">✓ Salva</button>'
+        + '<button class="btn" id="nt-no">Annulla</button>'
+        + (S.note[i.id] ? '<button class="btn d" id="nt-del">Cancella</button>' : '')
+        + '</div>';
+    apriSheet();
+    var ta = document.getElementById('nt');
+    ta.focus();
+    ta.setSelectionRange(ta.value.length, ta.value.length);
+    document.getElementById('nt-ok').onclick = function () {
+        var t = ta.value.trim();
+        if (t) S.note[i.id] = t; else delete S.note[i.id];
+        salva();
+        chiudiSheet();
+        disegna();
+        toast(t ? '📝 Nota salvata' : 'Nota vuota: non salvata');
+    };
+    document.getElementById('nt-no').onclick = chiudiSheet;
+    var del = document.getElementById('nt-del');
+    if (del) del.onclick = function () {
+        delete S.note[i.id];
+        salva();
+        chiudiSheet();
+        disegna();
+        toast('Nota cancellata');
+    };
+}
+
+function apriSheet() { document.getElementById('sheet').classList.add('on'); }
+function chiudiSheet() { document.getElementById('sheet').classList.remove('on'); }
+
+/* ---------- esportazione per OBSICLA ---------- */
+function righeEsporta() {
+    return IMPIANTI.filter(function (i) {
+        return (S.note[i.id] || '').trim() || S.sel[i.id];
+    }).map(function (i) {
+        return {
+            codice: i.cod, via: i.via, posizione: i.pos, dimensione: i.dim, tipo: i.tipo,
+            mq: i.mq, proprieta: i.prop, stato: i.stato,
+            lat: i.lat, lng: i.lng,
+            scelto: S.sel[i.id] ? 'SI' : '',
+            nota: (S.note[i.id] || '').trim(),
+            simulazione: i.foto ? ('https://piani.diessemedia.it/ledwall-napoli/' + i.foto) : ''
+        };
+    });
+}
+
+function nomeFile(est) {
+    var d = new Date();
+    var p = function (n) { return (n < 10 ? '0' : '') + n; };
+    var chi = (localStorage.getItem('dsmled_chi') || '').replace(/[^A-Za-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return 'ledwall-napoli-note-' + d.getFullYear() + p(d.getMonth() + 1) + p(d.getDate())
+        + '-' + p(d.getHours()) + p(d.getMinutes()) + (chi ? '-' + chi : '') + '.' + est;
+}
+
+function csvEsporta() {
+    var righe = righeEsporta();
+    var col = ['codice', 'via', 'posizione', 'dimensione', 'tipo', 'mq', 'proprieta', 'stato',
+               'lat', 'lng', 'scelto', 'nota', 'simulazione'];
+    var chi = localStorage.getItem('dsmled_chi') || '';
+    var out = ['sep=;', col.join(';')];
+    righe.forEach(function (r) {
+        out.push(col.map(function (c) {
+            var v = String(r[c] == null ? '' : r[c]).replace(/"/g, '""');
+            return /[;"\n\r]/.test(v) ? '"' + v + '"' : v;
+        }).join(';'));
+    });
+    out.push('');
+    out.push('Sopralluogo di;' + (chi || 'non indicato') + ';esportato il;' + new Date().toLocaleString('it-IT'));
+    return '\ufeff' + out.join('\r\n');     // BOM: Excel legge subito gli accenti
+}
+
+function jsonEsporta() {
+    return JSON.stringify({
+        fonte: 'ledwall-napoli', versioneElenco: VERSIONE,
+        chi: localStorage.getItem('dsmled_chi') || '',
+        esportato: new Date().toISOString(),
+        righe: righeEsporta()
+    }, null, 1);
+}
+
+function scarica(testo, nome, tipo) {
+    var b = new Blob([testo], { type: tipo + ';charset=utf-8' });
+    var u = URL.createObjectURL(b);
+    var a = document.createElement('a');
+    a.href = u; a.download = nome;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(function () { URL.revokeObjectURL(u); }, 4000);
+}
+
+function apriEsporta() {
+    var righe = righeEsporta();
+    var nNote = righe.filter(function (r) { return r.nota; }).length;
+    var nSel = righe.filter(function (r) { return r.scelto; }).length;
+    var chi = localStorage.getItem('dsmled_chi') || '';
+    var box = document.getElementById('sheet-box');
+    box.innerHTML =
+        '<h3>📤 Note e ledwall scelti</h3>'
+        + '<div class="sub">Da consegnare in ufficio al rientro: finisce nella cartella OBSICLA del sopralluogo.</div>'
+        + '<div class="exp-riga"><span>Note scritte</span><b>' + nNote + '</b></div>'
+        + '<div class="exp-riga"><span>Ledwall scelti</span><b>' + nSel + '</b></div>'
+        + '<div class="exp-riga"><span>Righe da esportare</span><b>' + righe.length + '</b></div>'
+        + '<div style="margin-top:11px"><label style="font-size:12px;color:var(--muted)">Chi ha fatto il giro</label>'
+        + '<input id="chi" value="' + esc(chi) + '" placeholder="nome e cognome" '
+        + 'style="width:100%;padding:9px 10px;margin-top:4px;font-size:14px;font-family:inherit;'
+        + 'border:1px solid var(--border);border-radius:8px"></div>'
+        + '<div class="sheet-act"><button class="btn p" id="e-inv">📲 Invia</button>'
+        + '<button class="btn" id="e-csv">⬇️ Excel (.csv)</button></div>'
+        + '<div class="sheet-act"><button class="btn" id="e-js">⬇️ Copia di sicurezza (.json)</button>'
+        + '<button class="btn" id="e-no">Chiudi</button></div>'
+        + '<div class="sub" style="margin:11px 0 0">Finché non esporti, le note restano solo su questo telefono. '
+        + 'Esportale a fine giro: se cancelli i dati del browser vanno perse.</div>';
+    apriSheet();
+
+    function ricorda() {
+        var v = (document.getElementById('chi').value || '').trim();
+        try { localStorage.setItem('dsmled_chi', v); } catch (e) { /* niente */ }
+    }
+    document.getElementById('e-no').onclick = chiudiSheet;
+    document.getElementById('e-csv').onclick = function () {
+        ricorda();
+        if (!righe.length) { toast('Non c\'è ancora niente da esportare'); return; }
+        scarica(csvEsporta(), nomeFile('csv'), 'text/csv');
+        toast('⬇️ File scaricato');
+    };
+    document.getElementById('e-js').onclick = function () {
+        ricorda();
+        if (!righe.length) { toast('Non c\'è ancora niente da esportare'); return; }
+        scarica(jsonEsporta(), nomeFile('json'), 'application/json');
+        toast('⬇️ Copia di sicurezza scaricata');
+    };
+    document.getElementById('e-inv').onclick = async function () {
+        ricorda();
+        if (!righe.length) { toast('Non c\'è ancora niente da esportare'); return; }
+        var nome = nomeFile('csv');
+        var file = null;
+        try {
+            file = new File([csvEsporta()], nome, { type: 'text/csv' });
+        } catch (e) { /* File non supportato: si ripiega sul testo */ }
+        if (file && navigator.canShare && navigator.canShare({ files: [file] })) {
+            try {
+                await navigator.share({ files: [file], title: 'Sopralluogo ledwall Napoli' });
+                chiudiSheet();
+                toast('📲 Inviato');
+                return;
+            } catch (e) {
+                if (e && e.name === 'AbortError') return;      // l'utente ha annullato
+            }
+        }
+        if (navigator.share) {
+            try {
+                await navigator.share({ title: 'Sopralluogo ledwall Napoli', text: testoNote() });
+                chiudiSheet();
+                toast('📲 Inviato');
+                return;
+            } catch (e) {
+                if (e && e.name === 'AbortError') return;
+            }
+        }
+        scarica(csvEsporta(), nome, 'text/csv');
+        toast('⬇️ Scaricato: allegalo alla mail');
+    };
+}
+
+function testoNote() {
+    var chi = localStorage.getItem('dsmled_chi') || '';
+    var out = ['Sopralluogo ledwall Napoli' + (chi ? ' — ' + chi : ''), ''];
+    righeEsporta().forEach(function (r) {
+        out.push((r.scelto ? '★ ' : '') + r.codice + ' — ' + r.via + (r.posizione ? ' (' + r.posizione + ')' : ''));
+        if (r.nota) out.push('   ' + r.nota);
+    });
+    return out.join('\n');
+}
+
+/* ---------- schede elenco / mappa ---------- */
+function mostraScheda(quale) {
+    var e = quale === 'elenco';
+    document.getElementById('v-elenco').style.display = e ? '' : 'none';
+    document.getElementById('v-mappa').style.display = e ? 'none' : '';
+    document.getElementById('t-elenco').classList.toggle('on', e);
+    document.getElementById('t-mappa').classList.toggle('on', !e);
+    if (!e) avviaMappa();
+}
+
+/* ---------- avvio ---------- */
+document.getElementById('t-elenco').onclick = function () { mostraScheda('elenco'); };
+document.getElementById('t-mappa').onclick = function () { mostraScheda('mappa'); };
+document.getElementById('b-gps').onclick = avviaGps;
+document.getElementById('fab').onclick = apriEsporta;
+document.getElementById('sheet-velo').onclick = chiudiSheet;
+document.getElementById('lb-x').onclick = chiudiFoto;
+document.getElementById('lb-prev').onclick = function () { scorriFoto(-1); };
+document.getElementById('lb-next').onclick = function () { scorriFoto(1); };
+document.getElementById('lb-nav').onclick = function () { var i = lbLista[lbIdx]; if (i) percorso(i.id); };
+document.getElementById('lb-nota').onclick = function () {
+    var i = lbLista[lbIdx];
+    if (i) { chiudiFoto(); apriNota(i.id); }
+};
+document.getElementById('q').addEventListener('input', function () {
+    filtro.testo = norm(this.value);
+    disegna();
+});
+document.addEventListener('keydown', function (e) {
+    if (document.getElementById('lb').classList.contains('on')) {
+        if (e.key === 'Escape') chiudiFoto();
+        if (e.key === 'ArrowLeft') scorriFoto(-1);
+        if (e.key === 'ArrowRight') scorriFoto(1);
+    } else if (e.key === 'Escape') {
+        chiudiSheet();
+    }
+});
+
+costruisciChips();
+disegna();
+</script>
+</body>
+</html>
